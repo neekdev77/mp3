@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Audio Visualization Player</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.3/font/bootstrap-icons.css">
+    <style>
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .container {
+            max-width: 900px;
+        }
+        
+        .player-container {
+            background-color: #1e1e1e;
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+        
+        .visualization-container {
+            height: 300px;
+            background-color: #0a0a0a;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        #visualization {
+            width: 100%;
+            height: 100%;
+        }
+        
+        .controls {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+        
+        .btn-custom {
+            background-color: #8e44ad;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 50px;
+            transition: all 0.3s;
+        }
+        
+        .btn-custom:hover {
+            background-color: #9b59b6;
+            transform: translateY(-2px);
+        }
+        
+        .btn-custom:active {
+            transform: translateY(0);
+        }
+        
+        .btn-custom.btn-pause {
+            background-color: #e74c3c;
+        }
+        
+        .btn-custom.btn-pause:hover {
+            background-color: #c0392b;
+        }
+        
+        .time-display {
+            font-family: monospace;
+            font-size: 14px;
+            color: #aaa;
+        }
+        
+        .progress-container {
+            width: 100%;
+            height: 6px;
+            background-color: #333;
+            border-radius: 3px;
+            margin-bottom: 20px;
+            cursor: pointer;
+        }
+        
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #8e44ad, #3498db);
+            border-radius: 3px;
+            width: 0%;
+            transition: width 0.1s linear;
+        }
+        
+        .volume-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .volume-slider {
+            width: 100px;
+            accent-color: #8e44ad;
+        }
+        
+        .track-info {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        
+        .track-title {
+            font-size: 24px;
+            font-weight: 600;
+            margin-bottom: 5px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        
+        .track-artist {
+            font-size: 16px;
+            color: #aaa;
+        }
+        
+        .visualization-mode {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .mode-btn {
+            background-color: #333;
+            color: #aaa;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+        
+        .mode-btn.active {
+            background-color: #8e44ad;
+            color: white;
+        }
+        
+        .file-drop-area {
+            border: 2px dashed #8e44ad;
+            border-radius: 8px;
+            padding: 30px;
+            text-align: center;
+            margin-bottom: 20px;
+            transition: all 0.3s;
+        }
+        
+        .file-drop-area.highlight {
+            background-color: rgba(142, 68, 173, 0.1);
+        }
+        
+        .file-drop-area p {
+            margin-bottom: 15px;
+        }
+        
+        .file-input {
+            display: none;
+        }
+        
+        .color-picker-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 20px;
+            justify-content: center;
+        }
+        
+        .color-picker {
+            height: 30px;
+            border: none;
+            background: none;
+            cursor: pointer;
+        }
+        
+        .toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+        }
+    </style>
+</head>
+<body>
+    <div class="container py-5">
+        <h1 class="text-center mb-4">Audio Visualization Player</h1>
+        
+        <div class="player-container">
+            <div class="file-drop-area" id="dropArea">
+                <i class="bi bi-music-note-beamed" style="font-size: 2rem;"></i>
+                <p>Drag & drop your audio file here or click to browse</p>
+                <button class="btn btn-custom">Select Audio File</button>
+                <input type="file" class="file-input" id="audioFileInput" accept="audio/*">
+            </div>
+            
+            <div class="track-info">
+                <div class="track-title" id="trackTitle">No track selected</div>
+                <div class="track-artist" id="trackArtist">Upload an audio file to start</div>
+            </div>
+            
+            <div class="visualization-container">
+                <canvas id="visualization"></canvas>
+            </div>
+            
+            <div class="visualization-mode">
+                <button class="mode-btn active" data-mode="bars">Bars</button>
+                <button class="mode-btn" data-mode="wave">Waveform</button>
+                <button class="mode-btn" data-mode="circular">Circular</button>
+            </div>
+            
+            <div class="color-picker-container">
+                <label for="colorPicker">Visualization Color:</label>
+                <input type="color" id="colorPicker" class="color-picker" value="#8e44ad">
+            </div>
+            
+            <div class="progress-container" id="progressContainer">
+                <div class="progress-bar" id="progressBar"></div>
+            </div>
+            
+            <div class="controls">
+                <button class="btn btn-custom" id="prevBtn" disabled>
+                    <i class="bi bi-skip-backward-fill"></i>
+                </button>
+                <button class="btn btn-custom" id="playBtn" disabled>
+                    <i class="bi bi-play-fill"></i>
+                </button>
+                <button class="btn btn-custom" id="nextBtn" disabled>
+                    <i class="bi bi-skip-forward-fill"></i>
+                </button>
+                <div class="time-display">
+                    <span id="currentTime">0:00</span> / <span id="totalTime">0:00</span>
+                </div>
+                <div class="volume-container">
+                    <i class="bi bi-volume-up"></i>
+                    <input type="range" class="volume-slider" id="volumeSlider" min="0" max="1" step="0.01" value="0.7">
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="toast-container"></div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // DOM Elements
+            const audioFileInput = document.getElementById('audioFileInput');
+            const dropArea = document.getElementById('dropArea');
+            const playBtn = document.getElementById('playBtn');
+            const prevBtn = document.getElementById('prevBtn');
+            const nextBtn = document.getElementById('nextBtn');
+            const progressBar = document.getElementById('progressBar');
+            const progressContainer = document.getElementById('progressContainer');
+            const currentTimeEl = document.getElementById('currentTime');
+            const totalTimeEl = document.getElementById('totalTime');
+            const volumeSlider = document.getElementById('volumeSlider');
+            const trackTitle = document.getElementById('trackTitle');
+            const trackArtist = document.getElementById('trackArtist');
+            const canvas = document.getElementById('visualization');
+            const colorPicker = document.getElementById('colorPicker');
+            const modeBtns = document.querySelectorAll('.mode-btn');
+            
+            // Audio Context
+            let audioContext;
+            let audioSource;
+            let analyser;
+            let audioElement = new Audio();
+            let isPlaying = false;
+            let animationId;
+            let currentMode = 'bars';
+            let visualizationColor = colorPicker.value;
+            
+            // Canvas setup
+            const ctx = canvas.getContext('2d');
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+            
+            // Handle window resize
+            window.addEventListener('resize', function() {
+                canvas.width = canvas.offsetWidth;
+                canvas.height = canvas.offsetHeight;
+            });
+            
+            // File drop area functionality
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                dropArea.addEventListener(eventName, preventDefaults, false);
+            });
+            
+            function preventDefaults(e) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+            
+            ['dragenter', 'dragover'].forEach(eventName => {
+                dropArea.addEventListener(eventName, highlight, false);
+            });
+            
+            ['dragleave', 'drop'].forEach(eventName => {
+                dropArea.addEventListener(eventName, unhighlight, false);
+            });
+            
+            function highlight() {
+                dropArea.classList.add('highlight');
+            }
+            
+            function unhighlight() {
+                dropArea.classList.remove('highlight');
+            }
+            
+            dropArea.addEventListener('drop', handleDrop, false);
+            
+            function handleDrop(e) {
+                const dt = e.dataTransfer;
+                const files = dt.files;
+                if (files.length > 0 && files[0].type.startsWith('audio/')) {
+                    handleFile(files[0]);
+                } else {
+                    showToast('Please drop an audio file', 'error');
+                }
+            }
+            
+            // File input click handler
+            dropArea.addEventListener('click', function() {
+                audioFileInput.click();
+            });
+            
+            audioFileInput.addEventListener('change', function() {
+                if (this.files.length > 0) {
+                    handleFile(this.files[0]);
+                }
+            });
+            
+            // Handle the audio file
+            function handleFile(file) {
+                const fileURL = URL.createObjectURL(file);
+                
+                // Set up audio element
+                audioElement.src = fileURL;
+                audioElement.load();
+                
+                // Update UI
+                trackTitle.textContent = file.name.replace(/\.[^/.]+$/, "");
+                trackArtist.textContent = 'Local File';
+                
+                // Enable controls
+                playBtn.disabled = false;
+                prevBtn.disabled = true;
+                nextBtn.disabled = true;
+                
+                // Set up audio context
+                setupAudioContext();
+                
+                // Load metadata
+                audioElement.addEventListener('loadedmetadata', function() {
+                    totalTimeEl.textContent = formatTime(audioElement.duration);
+                });
+                
+                // Show success message
+                showToast('Audio file loaded successfully', 'success');
+            }
+            
+            // Set up audio context and analyzer
+            function setupAudioContext() {
+                if (audioContext) {
+                    audioContext.close();
+                }
+                
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                audioSource = audioContext.createMediaElementSource(audioElement);
+                analyser = audioContext.createAnalyser();
+                
+                analyser.fftSize = 256;
+                const bufferLength = analyser.frequencyBinCount;
+                const dataArray = new Uint8Array(bufferLength);
+                
+                audioSource.connect(analyser);
+                analyser.connect(audioContext.destination);
+                
+                // Start visualization
+                visualize();
+            }
+            
+            // Play/Pause functionality
+            playBtn.addEventListener('click', function() {
+                if (audioContext && audioContext.state === 'suspended') {
+                    audioContext.resume();
+                }
+                
+                if (isPlaying) {
+                    audioElement.pause();
+                    playBtn.innerHTML = '<i class="bi bi-play-fill"></i>';
+                    playBtn.classList.remove('btn-pause');
+                    cancelAnimationFrame(animationId);
+                } else {
+                    audioElement.play();
+                    playBtn.innerHTML = '<i class="bi bi-pause-fill"></i>';
+                    playBtn.classList.add('btn-pause');
+                }
+                
+                isPlaying = !isPlaying;
+            });
+            
+            // Progress bar functionality
+            progressContainer.addEventListener('click', function(e) {
+                const clickPosition = (e.clientX - this.getBoundingClientRect().left) / this.offsetWidth;
+                audioElement.currentTime = clickPosition * audioElement.duration;
+            });
+            
+            audioElement.addEventListener('timeupdate', function() {
+                const currentTime = audioElement.currentTime;
+                const duration = audioElement.duration || 0;
+                const progressPercent = (currentTime / duration) * 100;
+                
+                progressBar.style.width = `${progressPercent}%`;
+                currentTimeEl.textContent = formatTime(currentTime);
+            });
+            
+            // Volume control
+            volumeSlider.addEventListener('input', function() {
+                audioElement.volume = this.value;
+            });
+            
+            // Format time helper
+            function formatTime(seconds) {
+                const minutes = Math.floor(seconds / 60);
+                const remainingSeconds = Math.floor(seconds % 60);
+                return `${minutes}:${remainingSeconds < 10 ? '0' : ''}${remainingSeconds}`;
+            }
+            
+            // Visualization modes
+            modeBtns.forEach(btn => {
+                btn.addEventListener('click', function() {
+                    modeBtns.forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+                    currentMode = this.dataset.mode;
+                });
+            });
+            
+            // Color picker
+            colorPicker.addEventListener('input', function() {
+                visualizationColor = this.value;
+            });
+            
+            // Visualization function
+            function visualize() {
+                if (!analyser) return;
+                
+                const bufferLength = analyser.frequencyBinCount;
+                const dataArray = new Uint8Array(bufferLength);
+                
+                function draw() {
+                    animationId = requestAnimationFrame(draw);
+                    
+                    analyser.getByteFrequencyData(dataArray);
+                    
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    
+                    if (currentMode === 'bars') {
+                        drawBars(dataArray, bufferLength);
+                    } else if (currentMode === 'wave') {
+                        drawWaveform(dataArray, bufferLength);
+                    } else if (currentMode === 'circular') {
+                        drawCircular(dataArray, bufferLength);
+                    }
+                }
+                
+                draw();
+            }
+            
+            // Draw bars visualization
+            function drawBars(dataArray, bufferLength) {
+                const barWidth = canvas.width / bufferLength * 2.5;
+                let x = 0;
+                
+                for (let i = 0; i < bufferLength; i++) {
+                    const barHeight = (dataArray[i] / 255) * canvas.height;
+                    
+                    ctx.fillStyle = visualizationColor;
+                    ctx.fillRect(x, canvas.height - barHeight, barWidth - 1, barHeight);
+                    
+                    x += barWidth;
+                }
+            }
+            
+            // Draw waveform visualization
+            function drawWaveform(dataArray, bufferLength) {
+                analyser.getByteTimeDomainData(dataArray);
+                
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = visualizationColor;
+                ctx.beginPath();
+                
+                const sliceWidth = canvas.width / bufferLength;
+                let x = 0;
+                
+                for (let i = 0; i < bufferLength; i++) {
+                    const v = dataArray[i] / 128.0;
+                    const y = v * canvas.height / 2;
+                    
+                    if (i === 0) {
+                        ctx.moveTo(x, y);
+                    } else {
+                        ctx.lineTo(x, y);
+                    }
+                    
+                    x += sliceWidth;
+                }
+                
+                ctx.lineTo(canvas.width, canvas.height / 2);
+                ctx.stroke();
+            }
+            
+            // Draw circular visualization
+            function drawCircular(dataArray, bufferLength) {
+                const centerX = canvas.width / 2;
+                const centerY = canvas.height / 2;
+                const radius = Math.min(centerX, centerY) - 10;
+                
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, radius / 4, 0, 2 * Math.PI);
+                ctx.fillStyle = visualizationColor;
+                ctx.fill();
+                
+                for (let i = 0; i < bufferLength; i++) {
+                    const barHeight = (dataArray[i] / 255) * radius;
+                    const angle = (i * 2 * Math.PI) / bufferLength;
+                    
+                    const x1 = centerX + Math.cos(angle) * radius / 2;
+                    const y1 = centerY + Math.sin(angle) * radius / 2;
+                    const x2 = centerX + Math.cos(angle) * (radius / 2 + barHeight / 2);
+                    const y2 = centerY + Math.sin(angle) * (radius / 2 + barHeight / 2);
+                    
+                    ctx.beginPath();
+                    ctx.moveTo(x1, y1);
+                    ctx.lineTo(x2, y2);
+                    ctx.lineWidth = 2;
+                    ctx.strokeStyle = visualizationColor;
+                    ctx.stroke();
+                }
+            }
+            
+            // Toast notification
+            function showToast(message, type = 'info') {
+                const toastContainer = document.querySelector('.toast-container');
+                
+                const toast = document.createElement('div');
+                toast.className = `toast show ${type}`;
+                toast.style.backgroundColor = type === 'error' ? '#e74c3c' : '#8e44ad';
+                toast.style.color = 'white';
+                toast.style.padding = '10px 20px';
+                toast.style.borderRadius = '4px';
+                toast.style.marginBottom = '10px';
+                toast.style.boxShadow = '0 2px 10px rgba(0,0,0,0.2)';
+                toast.textContent = message;
+                
+                toastContainer.appendChild(toast);
+                
+                setTimeout(() => {
+                    toast.style.opacity = '0';
+                    toast.style.transition = 'opacity 0.5s ease';
+                    
+                    setTimeout(() => {
+                        toastContainer.removeChild(toast);
+                    }, 500);
+                }, 3000);
+            }
+            
+            // Audio ended event
+            audioElement.addEventListener('ended', function() {
+                playBtn.innerHTML = '<i class="bi bi-play-fill"></i>';
+                playBtn.classList.remove('btn-pause');
+                isPlaying = false;
+                cancelAnimationFrame(animationId);
+            });
+        });
+    </script>
+</body>
+</html>
